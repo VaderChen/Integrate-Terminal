@@ -484,7 +484,7 @@ GET /api/operations/{id}
 
 ## 正式版發行
 
-目前版本為 `1.26.1004`、Build `0046`，對應標籤 `v1.26.1004.0046`。本版修正不同螢幕下選單列圖示與 `ACT／背景連線數` 被截斷的問題，保留既有雙行樣式與操作；延續上一版函式最佳化及日誌保存上限。公開說明見[版本更新紀錄](release_1.26.1004.0046.md)，先前量測範圍與限制見[函式級最佳化紀錄](function-optimization.md)。
+目前版本為 `1.26.1209`、Build `1020`，對應標籤 `v1.26.1209.1020`。本版包含 SSH／SFTP 站台舊指紋移除與重新確認流程，以及站台設定對話框拖曳選字時的關閉判斷修正；延續多螢幕選單列、函式最佳化及日誌保存上限。公開說明見[版本更新紀錄](release_2026-12-09.md)，先前量測範圍與限制見[函式級最佳化紀錄](function-optimization.md)。
 
 使用 `python3 scripts/release-macos.py --build` 產生正式發行包。發行環境由維護者在本機設定。
 公開附件僅包含 DMG 與 `SHA256SUMS.txt`，內部建置及驗證紀錄不隨 Release 公開。
@@ -493,7 +493,9 @@ GET /api/operations/{id}
 
 GitHub Release 使用 `Integrate Terminal 版本 (Build 編號)` 作為標題，內文採繁體中文並省略重複標題；正式版本不標記為 Pre-release，附件完整上傳後才設為 Latest。App、Git 標籤與附件檔名需使用同一組版本。發布前須確認 Developer ID 簽章、App／DMG 公證與票根、Gatekeeper、SHA-256，以及包內程式的 MCP Smoke。
 
-`1.26.1004.0046` 發版已通過完整 `scripts/test.sh`（包含新增的托盤 AppKit Smoke）與正式建置。DMG 打包對照 YourDesk 流程，使用 ULMO 壓縮及 Applications 捷徑；App 與 DMG 均通過 Developer ID 簽章、Apple 公證、票根與 Gatekeeper。另完成 DMG 唯讀掛載、包內 App 與已驗證產物逐檔雜湊比對、版本／架構／最低系統版本核對、新版托盤實作確認，以及包內 MCP 啟動、10 項工具探索、RAM 檔案讀寫刪除與分塊 SHA-256 Smoke。該 Smoke 以系統 sandbox 禁止使用者資料目錄與網路存取。
+`1.26.1209.1020` 已通過完整 `scripts/test.sh`、55 項前端測試與正式建置。另以暫存 `known_hosts` 和測試金鑰確認，只移除符合目標站台與舊指紋的紀錄，且重連時仍須確認新金鑰。
+
+DMG 打包對照 YourDesk 流程，使用 ULMO 壓縮及 Applications 捷徑。App 與 DMG 均通過 Developer ID 簽章、Apple 公證、票根與 Gatekeeper。唯讀掛載後已核對版本、arm64 架構、最低 macOS 版本及包內 App 的檔案雜湊。包內 MCP 啟動、10 項工具探索、RAM 檔案讀寫刪除與分塊 SHA-256 Smoke 均通過。該 Smoke 以系統 sandbox 禁止存取使用者資料目錄與網路。
 
 更新流程由「關於」頁面的檢查更新啟動。下載時透過 `update:progress` 回報實際位元組、總大小與階段；前端以每次請求 ID 過濾過期事件。下載、檔案驗證及安裝準備分別顯示，不以計時器模擬百分比。保留檔案大小與 SHA-256 驗證，下載失敗可重試，macOS 安裝失敗時回復原 App。
 
