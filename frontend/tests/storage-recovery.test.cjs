@@ -33,7 +33,7 @@ function createApp() {
     components[name] = () => null;
     mocks[`./components/${name}`] = { [name]: components[name] };
   }
-  for (const name of ['useConnectionActions', 'useFileActions', 'useSettingsActions', 'useSiteLibraryActions', 'usePurchaseActions', 'useTransferActions']) {
+  for (const name of ['useConnectionActions', 'useFileActions', 'useSettingsActions', 'usePurchaseActions', 'useTransferActions']) {
     mocks[`./hooks/${name}`] = { [name]: params => {
       if (name === 'useTransferActions') reportTransientError = params.setErrorMessage;
       return {};
@@ -67,6 +67,28 @@ function createApp() {
   };
   return { render, requests, payload, alert, retry, components, reportTransientError: message => reportTransientError(message) };
 }
+
+test('站台設定內拖曳到背景不關閉，直接點背景才關閉', async () => {
+  const app = createApp();
+  app.render();
+  app.requests[0].resolve(app.payload({}));
+  await flushPromises();
+  const find = (tree, name) => elements(tree, item => item.props?.className?.split(' ').includes(name))[0];
+  find(app.render(), 'site-editor-open-button').props.onClick();
+  const backdrop = () => find(app.render(), 'site-editor-modal') && find(app.render(), 'modal-overlay');
+  const { props } = backdrop();
+  const outside = {};
+  const field = { button: 0, target: {}, currentTarget: outside };
+  const background = { button: 0, target: outside, currentTarget: outside };
+  props.onPointerDownCapture(field);
+  props.onPointerUpCapture(background);
+  props.onClick(background);
+  assert.ok(backdrop());
+  props.onPointerDownCapture(background);
+  props.onPointerUpCapture(background);
+  props.onClick(background);
+  assert.equal(backdrop(), undefined);
+});
 
 for (const failureMode of ['payload storageError', 'rejected Bootstrap']) {
   test(`App keeps ${failureMode} visible and recovers saved tabs through retry`, async () => {

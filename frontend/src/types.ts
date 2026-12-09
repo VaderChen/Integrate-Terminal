@@ -132,6 +132,7 @@ export type HostTrustPrompt = {
   keyType: string;
   fingerprintSHA256: string;
   authorizedKey: string;
+  previousFingerprints?: string[];
 };
 
 export type UpdateCheckResult = { currentVersion: string; latestVersion: string; latestTag: string; updateAvailable: boolean; canDownload: boolean; assetName: string };

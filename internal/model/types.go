@@ -125,10 +125,11 @@ type PurchaseStatus struct {
 }
 
 type HostTrustPrompt struct {
-	Host              string `json:"host"`
-	Port              int    `json:"port"`
-	HostPattern       string `json:"hostPattern"`
-	KeyType           string `json:"keyType"`
-	FingerprintSHA256 string `json:"fingerprintSHA256"`
-	AuthorizedKey     string `json:"authorizedKey"`
+	Host                 string   `json:"host"`
+	Port                 int      `json:"port"`
+	HostPattern          string   `json:"hostPattern"`
+	KeyType              string   `json:"keyType"`
+	FingerprintSHA256    string   `json:"fingerprintSHA256"`
+	AuthorizedKey        string   `json:"authorizedKey"`
+	PreviousFingerprints []string `json:"previousFingerprints,omitempty"`
 }

@@ -49,12 +49,13 @@ func SignerFromPPK(filePath string, passphrase string) (ssh.Signer, error) {
 }
 
 type HostTrustRequiredError struct {
-	Host              string `json:"host"`
-	Port              int    `json:"port"`
-	HostPattern       string `json:"hostPattern"`
-	KeyType           string `json:"keyType"`
-	FingerprintSHA256 string `json:"fingerprintSHA256"`
-	AuthorizedKey     string `json:"authorizedKey"`
+	Host                 string   `json:"host"`
+	Port                 int      `json:"port"`
+	HostPattern          string   `json:"hostPattern"`
+	KeyType              string   `json:"keyType"`
+	FingerprintSHA256    string   `json:"fingerprintSHA256"`
+	AuthorizedKey        string   `json:"authorizedKey"`
+	PreviousFingerprints []string `json:"previousFingerprints,omitempty"`
 }
 
 func (e *HostTrustRequiredError) Error() string {
@@ -85,15 +86,20 @@ func KnownHostsCallback() (ssh.HostKeyCallback, error) {
 				return nil
 			} else {
 				var keyErr *knownhosts.KeyError
-				if errors.As(err, &keyErr) && len(keyErr.Want) == 0 {
+				if errors.As(err, &keyErr) {
 					host, port, hostPattern := resolveHostTrustTarget(hostname, remote.String())
+					var previous []string
+					for _, known := range keyErr.Want {
+						previous = append(previous, ssh.FingerprintSHA256(known.Key))
+					}
 					return &HostTrustRequiredError{
-						Host:              host,
-						Port:              port,
-						HostPattern:       hostPattern,
-						KeyType:           key.Type(),
-						FingerprintSHA256: ssh.FingerprintSHA256(key),
-						AuthorizedKey:     strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))),
+						PreviousFingerprints: previous,
+						Host:                 host,
+						Port:                 port,
+						HostPattern:          hostPattern,
+						KeyType:              key.Type(),
+						FingerprintSHA256:    ssh.FingerprintSHA256(key),
+						AuthorizedKey:        strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))),
 					}
 				}
 				return err
@@ -135,6 +141,9 @@ func knownHostsFiles() ([]string, error) {
 }
 
 func ApproveHost(hostPattern string, authorizedKey string) error {
+	knownHostsWriteMu.Lock()
+	defer knownHostsWriteMu.Unlock()
+
 	homeDir, err := os.UserHomeDir()
 	if err != nil || strings.TrimSpace(homeDir) == "" {
 		return fmt.Errorf("cannot resolve user home for known_hosts")

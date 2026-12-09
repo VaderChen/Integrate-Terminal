@@ -41,6 +41,7 @@ export default function App() {
   const [draftSite, setDraftSite] = useState<Site>(buildBlankSite(fallbackBootstrap.defaultLocalPath));
   const [draftSiteBaseline, setDraftSiteBaseline] = useState<Site>(buildBlankSite(fallbackBootstrap.defaultLocalPath));
   const [siteEditorOpen, setSiteEditorOpen] = useState(false);
+  const siteEditorBackdropPressed = useRef(false);
   const [config, setConfig] = useState<Config>(fallbackBootstrap.config);
   const [purchaseStatus, setPurchaseStatus] = useState<PurchaseStatus>(fallbackPurchaseStatus);
   const [localSort, setLocalSort] = useState<FileSortState>({ key: 'name', direction: 'asc' });
@@ -578,7 +579,22 @@ export default function App() {
       </aside>
 
       {siteEditorOpen ? (
-        <div className="modal-overlay" onClick={handleCloseSiteEditor} role="presentation">
+        <div
+          className="modal-overlay"
+          role="presentation"
+          onPointerDownCapture={(event) => {
+            siteEditorBackdropPressed.current = event.button === 0 && event.target === event.currentTarget;
+          }}
+          onPointerUpCapture={(event) => {
+            siteEditorBackdropPressed.current &&= event.target === event.currentTarget;
+          }}
+          onPointerCancelCapture={() => { siteEditorBackdropPressed.current = false; }}
+          onClick={(event) => {
+            const close = siteEditorBackdropPressed.current && event.target === event.currentTarget;
+            siteEditorBackdropPressed.current = false;
+            if (close) handleCloseSiteEditor();
+          }}
+        >
           <div className="settings-modal site-editor-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="site-editor-title">
             <ConnectForm
               locale={locale}

@@ -147,6 +147,14 @@ export function ConnectMethodModal({ dialog, locale, connectingMode, onClose, on
   );
 }
 
+const hostMismatchText: Record<Locale, readonly [string, string, string]> = {
+  'zh-TW': ['站台指紋不符', '要刪除舊指紋並重新連線嗎？請先向站台管理員核對新指紋。', '刪除舊指紋並重連'],
+  'zh-CN': ['站点指纹不符', '要删除旧指纹并重新连接吗？请先向站点管理员核对新指纹。', '删除旧指纹并重连'],
+  en: ['Host key mismatch', 'Delete the old fingerprint and retry? Verify the new fingerprint with the server administrator first.', 'Delete old fingerprint and retry'],
+  ja: ['ホスト鍵の不一致', '古い指紋を削除して再接続しますか？先に管理者に新しい指紋を確認してください。', '古い指紋を削除して再接続'],
+  ko: ['호스트 키 불일치', '이전 지문을 삭제하고 다시 연결할까요? 먼저 관리자에게 새 지문을 확인하세요.', '이전 지문 삭제 후 재연결'],
+};
+
 type HostTrustModalProps = {
   dialog: HostTrustDialogState;
   locale: Locale;
@@ -156,13 +164,15 @@ type HostTrustModalProps = {
 
 export function HostTrustModal({ dialog, locale, onApprove, onClose }: HostTrustModalProps) {
   const t = useI18n(locale);
+  const mismatch = (dialog.prompt.previousFingerprints?.length ?? 0) > 0;
+  const [mismatchTitle, mismatchQuestion, mismatchApprove] = hostMismatchText[locale];
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <section className="settings-modal action-modal connect-choice-modal host-trust-modal" onClick={(event) => event.stopPropagation()}>
         <div className="settings-header">
           <div>
-            <p className="eyebrow delete-dialog-eyebrow">{t.hostTrustLabel}</p>
+            <p className="eyebrow delete-dialog-eyebrow">{mismatch ? mismatchTitle : t.hostTrustLabel}</p>
             <h2>{dialog.site.name || dialog.site.host}</h2>
           </div>
           <button className="ghost icon-button action-cancel-button" onClick={onClose} aria-label={t.close}>
@@ -171,7 +181,9 @@ export function HostTrustModal({ dialog, locale, onApprove, onClose }: HostTrust
         </div>
         <div className="settings-body connect-choice-body">
           <p className="action-message connect-choice-message">
-            {t.hostTrustDescription(dialog.prompt.host, dialog.prompt.port)}
+            {mismatch
+              ? `${dialog.prompt.hostPattern} — ${mismatchQuestion}`
+              : t.hostTrustDescription(dialog.prompt.host, dialog.prompt.port)}
           </p>
           <div className="host-trust-details">
             <strong>{t.hostTrustFingerprint}</strong>
@@ -179,10 +191,10 @@ export function HostTrustModal({ dialog, locale, onApprove, onClose }: HostTrust
             <strong>{t.hostTrustKeyType}</strong>
             <code>{dialog.prompt.keyType}</code>
           </div>
-          <p className="connect-choice-hint">{t.hostTrustHint}</p>
+          {!mismatch ? <p className="connect-choice-hint">{t.hostTrustHint}</p> : null}
           <div className="connect-choice-actions">
-            <button className="primary action-cancel-button connect-choice-button" onClick={onApprove}>
-              {t.hostTrustApprove}
+            <button className={mismatch ? 'danger action-confirm-delete-button connect-choice-button' : 'primary action-cancel-button connect-choice-button'} onClick={onApprove}>
+              {mismatch ? mismatchApprove : t.hostTrustApprove}
             </button>
             <button className="ghost action-cancel-button connect-choice-button" onClick={onClose}>
               {t.cancel}

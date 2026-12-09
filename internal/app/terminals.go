@@ -19,6 +19,9 @@ func (a *App) StartTelnetSession(site model.Site) (string, error) {
 }
 
 func (a *App) ApproveHost(prompt model.HostTrustPrompt) error {
+	if len(prompt.PreviousFingerprints) > 0 {
+		return sshutil.RemoveKnownHost(prompt.HostPattern, prompt.PreviousFingerprints)
+	}
 	return sshutil.ApproveHost(prompt.HostPattern, prompt.AuthorizedKey)
 }
 
