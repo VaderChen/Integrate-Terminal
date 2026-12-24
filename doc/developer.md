@@ -304,7 +304,7 @@ SSH、SFTP、FTP 與 Telnet 都是由本機直接連到站台，以下規則適�
 
 壓縮傳輸已在 BusyBox（Alpine 3.24）、GNU tar（Ubuntu 22.04／24.04、Debian 13）與 macOS bsdtar 上，以 root 及一般帳號驗證內容與權限；登入 shell 驗證過 bash、zsh、dash、ksh、csh、tcsh。
 
-已另以 macOS 內建 OpenSSH 10.6 在 loopback 驗證心跳、金鑰順序、32 MiB 上傳下載內容、資料夾壓縮傳輸，以及 `ForceCommand internal-sftp` 時改用逐檔傳輸。尚未以原生 GUI 操作，也未在實際的休眠、Wi-Fi 切換或第三方 FTP／SFTP 伺服器上驗證。
+已另以 macOS 內建 OpenSSH 10.6 在 loopback 驗證心跳、金鑰順序、32 MiB 上傳下載內容、資料夾壓縮傳輸，以及 `ForceCommand internal-sftp` 時改用逐檔傳輸。尚未以原生 GUI 拖曳操作，也未在實際的休眠、Wi-Fi 切換或第三方 FTP／SFTP 伺服器上驗證。
 
 ## 授權與內購
 
@@ -543,7 +543,7 @@ GET /api/operations/{id}
 
 ## 正式版發行
 
-目前版本為 `1.26.1209`、Build `1020`，對應標籤 `v1.26.1209.1020`。本版包含 SSH／SFTP 站台舊指紋移除與重新確認流程，以及站台設定對話框拖曳選字時的關閉判斷修正；延續多螢幕選單列、函式最佳化及日誌保存上限。公開說明見[版本更新紀錄](release_2026-12-09.md)，先前量測範圍與限制見[函式級最佳化紀錄](function-optimization.md)。
+目前版本為 `1.26.1224`、Build `2310`，對應標籤 `v1.26.1224.2310`。本版包含資料夾壓縮傳輸、連線失效偵測與自動重連，以及傳輸和刪除的並行處理；延續前版的舊指紋移除流程與設定對話框修正。公開說明見[版本更新紀錄](release_1.26.1224.2310.md)，規則與量測見[連線穩定性與傳輸效率](#連線穩定性與傳輸效率)。
 
 使用 `python3 scripts/release-macos.py --build` 產生正式發行包。發行環境由維護者在本機設定。
 公開附件僅包含 DMG 與 `SHA256SUMS.txt`，內部建置及驗證紀錄不隨 Release 公開。
@@ -552,7 +552,7 @@ GET /api/operations/{id}
 
 GitHub Release 使用 `Integrate Terminal 版本 (Build 編號)` 作為標題，內文採繁體中文並省略重複標題；正式版本不標記為 Pre-release，附件完整上傳後才設為 Latest。App、Git 標籤與附件檔名需使用同一組版本。發布前須確認 Developer ID 簽章、App／DMG 公證與票根、Gatekeeper、SHA-256，以及包內程式的 MCP Smoke。
 
-`1.26.1209.1020` 已通過完整 `scripts/test.sh`、55 項前端測試與正式建置。另以暫存 `known_hosts` 和測試金鑰確認，只移除符合目標站台與舊指紋的紀錄，且重連時仍須確認新金鑰。
+`1.26.1224.2310` 已通過完整 `scripts/test.sh`、58 項前端測試與正式建置。另以隔離的家目錄啟動包內程式，透過 REST 對 loopback OpenSSH 上傳並下載含 61 個檔案的資料夾，兩端 SHA-256 全部相同，且確認使用壓縮傳輸。
 
 DMG 打包對照 YourDesk 流程，使用 ULMO 壓縮及 Applications 捷徑。App 與 DMG 均通過 Developer ID 簽章、Apple 公證、票根與 Gatekeeper。唯讀掛載後已核對版本、arm64 架構、最低 macOS 版本及包內 App 的檔案雜湊。包內 MCP 啟動、10 項工具探索、RAM 檔案讀寫刪除與分塊 SHA-256 Smoke 均通過。該 Smoke 以系統 sandbox 禁止存取使用者資料目錄與網路。
 
