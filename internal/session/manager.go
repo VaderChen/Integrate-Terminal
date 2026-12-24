@@ -29,6 +29,7 @@ type Manager struct {
 	logStart           int
 	eventCtx           context.Context
 	stateEvents        chan struct{}
+	folderCompression  func() bool
 }
 
 func NewManager() *Manager {

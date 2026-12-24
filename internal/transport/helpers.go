@@ -57,6 +57,9 @@ func newProgressReader(reader io.Reader, total int64, progress func(transferred 
 	}
 }
 
+// Size 讓 SFTP 依檔案大小決定並行寫入數；缺少時會退回逐包等待。
+func (r *progressReader) Size() int64 { return r.total }
+
 func (r *progressReader) Read(p []byte) (int, error) {
 	n, err := r.reader.Read(p)
 	if n > 0 {

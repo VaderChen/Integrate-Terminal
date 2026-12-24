@@ -104,7 +104,7 @@ func runSSHCommand(parent context.Context, site model.Site, command string, time
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	config := &ssh.ClientConfig{User: site.Username, Auth: auth, HostKeyCallback: callback}
+	config := &ssh.ClientConfig{User: site.Username, Auth: auth, HostKeyCallback: callback, HostKeyAlgorithms: sshutil.KnownHostKeyAlgorithms(addr)}
 	sshConn, channels, requests, err := ssh.NewClientConn(conn, addr, config)
 	if err != nil {
 		if ctx.Err() != nil {

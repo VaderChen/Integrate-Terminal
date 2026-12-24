@@ -25,6 +25,7 @@ type Props = {
   onShowTrayIconChange: (showTrayIcon: boolean) => void;
   onRememberWindowPositionChange: (rememberWindowPosition: boolean) => void;
   onTelnetLocalEchoChange: (telnetLocalEcho: boolean) => void;
+  onFolderCompressionChange: (enabled: boolean) => void;
   onRESTServerEnabledChange: (restServerEnabled: boolean, restServerPort?: number) => Promise<void> | void;
   onRESTServerPortChange: (restServerPort: number) => void;
   onFontScaleChange: (scale: Config['fontScale']) => void;
@@ -46,6 +47,7 @@ export function SettingsModal({
   onShowTrayIconChange,
   onRememberWindowPositionChange,
   onTelnetLocalEchoChange,
+  onFolderCompressionChange,
   onRESTServerEnabledChange,
   onRESTServerPortChange,
   onFontScaleChange,
@@ -139,6 +141,24 @@ export function SettingsModal({
                     className={`ios-switch ${config.closeTerminalTabOnDisconnect ? 'active' : ''}`}
                     onClick={() => onCloseTerminalTabOnDisconnectChange(!config.closeTerminalTabOnDisconnect)}
                     title={config.closeTerminalTabOnDisconnect ? t.settingsOn : t.settingsOff}
+                  >
+                    <span className="ios-switch-track" />
+                    <span className="ios-switch-thumb" />
+                  </button>
+                </div>
+                <div className="settings-section-card">
+                  <div className="settings-section-copy">
+                    <strong>{t.settingsFolderCompression}</strong>
+                    <span>{t.settingsFolderCompressionHint}</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={!config.disableFolderCompression}
+                    aria-label={t.settingsFolderCompression}
+                    className={`ios-switch ${config.disableFolderCompression ? '' : 'active'}`}
+                    onClick={() => onFolderCompressionChange(config.disableFolderCompression)}
+                    title={config.disableFolderCompression ? t.settingsOff : t.settingsOn}
                   >
                     <span className="ios-switch-track" />
                     <span className="ios-switch-thumb" />

@@ -7,6 +7,7 @@ import { Terminal } from 'xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { type Locale, useI18n } from '../i18n';
 import { decodeFileDrag } from '../filePanelState';
+import { createTerminalInput } from './terminalInput';
 import { attachTerminalOutput } from './terminalOutput';
 import {
   FALLBACK_FONT_FAMILIES,
@@ -151,11 +152,12 @@ export function SSHConsolePanel({
     let disposeError = () => {};
     let disposed = false;
 
+    const sendInput = createTerminalInput(data => window.go?.app?.App?.WriteSSHInput?.(sessionId, data));
     const dataDisposable = term.onData((data) => {
       if (enableLocalEcho) {
         writeLocalEcho(term, data);
       }
-      void window.go?.app?.App?.WriteSSHInput?.(sessionId, data);
+      sendInput(data);
     });
 
     const output = attachTerminalOutput({

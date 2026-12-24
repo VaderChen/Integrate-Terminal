@@ -48,6 +48,8 @@ export const zhCNMessages: Messages = {
     settingsRememberWindowPositionHint: '开启后，下次启动会尝试恢复上次窗口的位置与尺寸；若位置已不合理，则改回主屏幕中央。',
     settingsTelnetLocalEcho: 'Telnet 本地回显',
     settingsTelnetLocalEchoHint: '如果远端主机不会回显你输入的字符，可保持开启；若出现重复字符，请关闭。',
+    settingsFolderCompression: '压缩传输文件夹',
+    settingsFolderCompressionHint: '通过 SSH 传输文件夹时先压缩，到达后自动解压缩。服务器不支持时会改为逐个文件传输。',
     settingsSystemHint: '这里会放置连接、路径、缓存与执行环境等系统层级设置。',
     settingsSkillTitle: 'MCP 说明文档',
     settingsSkillHint: '以 Markdown 格式说明如何通过标准 MCP 使用虚拟工作区，并控制 SSH、SFTP、Terminal 与传输流程。',

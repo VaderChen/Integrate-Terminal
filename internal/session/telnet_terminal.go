@@ -17,6 +17,8 @@ import (
 )
 
 type telnetTerminalSession struct {
+	// inputMu 只保護輸入順序。寫入可能等待對方讀取，不能同時占用輸出需要的 lock。
+	inputMu            sync.Mutex
 	id                 string
 	conn               net.Conn
 	lock               sync.Mutex
@@ -53,7 +55,11 @@ const (
 func (m *Manager) StartTelnetSession(ctx context.Context, site model.Site) (string, error) {
 	sessionID := fmt.Sprintf("telnet-%s", uuid.NewString())
 
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(site.Host, strconv.Itoa(site.Port)), 10*time.Second)
+	// Telnet 沒有通用的心跳回覆，以 TCP keepalive 維持 NAT 對應，並在約一分鐘內發現失聯。
+	dialer := net.Dialer{Timeout: 10 * time.Second, KeepAliveConfig: net.KeepAliveConfig{
+		Enable: true, Idle: 15 * time.Second, Interval: 15 * time.Second, Count: 3,
+	}}
+	conn, err := dialer.Dial("tcp", net.JoinHostPort(site.Host, strconv.Itoa(site.Port)))
 	if err != nil {
 		return "", err
 	}
@@ -80,7 +86,7 @@ func (m *Manager) streamTelnetOutput(ctx context.Context, session *telnetTermina
 		session.stopPasswordFallback()
 		session.lock.Unlock()
 	}()
-	buffer := make([]byte, 4096)
+	buffer := make([]byte, terminalReadSize)
 	var pending []byte
 	var pendingControl []byte
 	for {
@@ -224,8 +230,8 @@ func (m *Manager) WriteTelnetInput(sessionID string, data string) error {
 		return fmt.Errorf("telnet session not found")
 	}
 
-	session.lock.Lock()
-	defer session.lock.Unlock()
+	session.inputMu.Lock()
+	defer session.inputMu.Unlock()
 	normalized := normalizeTelnetInput(data)
 	_, err := session.conn.Write(normalized)
 	return err
@@ -238,8 +244,8 @@ func (m *Manager) ResizeTelnetSession(sessionID string, cols uint16, rows uint16
 	if !ok {
 		return fmt.Errorf("telnet session not found")
 	}
-	session.lock.Lock()
-	defer session.lock.Unlock()
+	session.inputMu.Lock()
+	defer session.inputMu.Unlock()
 	_, err := session.conn.Write([]byte{
 		telnetIAC, telnetSB, telnetOptNAWS,
 		byte(cols >> 8), byte(cols),

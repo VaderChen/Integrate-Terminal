@@ -75,6 +75,7 @@ export namespace model {
 	    showTrayIcon: boolean;
 	    rememberWindowPosition: boolean;
 	    telnetLocalEcho: boolean;
+	    disableFolderCompression: boolean;
 	    restServerEnabled: boolean;
 	    restServerPort: number;
 	    fontScale: string;
@@ -100,6 +101,7 @@ export namespace model {
 	        this.showTrayIcon = source["showTrayIcon"];
 	        this.rememberWindowPosition = source["rememberWindowPosition"];
 	        this.telnetLocalEcho = source["telnetLocalEcho"];
+	        this.disableFolderCompression = source["disableFolderCompression"];
 	        this.restServerEnabled = source["restServerEnabled"];
 	        this.restServerPort = source["restServerPort"];
 	        this.fontScale = source["fontScale"];

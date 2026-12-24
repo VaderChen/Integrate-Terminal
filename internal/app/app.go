@@ -48,7 +48,7 @@ type App struct {
 func New() *App {
 	dataDir := resolveAppDataDir()
 	migrateLegacyDataDir(dataDir)
-	return &App{
+	app := &App{
 		store:           store.New(dataDir),
 		purchaseService: purchase.NewService(),
 		sessionManager:  session.NewManager(),
@@ -56,6 +56,14 @@ func New() *App {
 		restServerToken: loadOrCreateRESTToken(dataDir),
 		operations:      make(map[string]RESTOperation),
 	}
+	app.sessionManager.SetFolderCompression(app.folderCompressionEnabled)
+	return app
+}
+
+func (a *App) folderCompressionEnabled() bool {
+	a.stateMu.RLock()
+	defer a.stateMu.RUnlock()
+	return !a.config.DisableFolderCompression
 }
 
 func (a *App) Startup(ctx context.Context) {

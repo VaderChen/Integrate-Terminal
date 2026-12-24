@@ -26,13 +26,7 @@ type PreparedConnection struct {
 func (c *PreparedConnection) Close() error { return c.client.Close() }
 
 func (m *Manager) PrepareConnection(tab model.Tab) (*PreparedConnection, error) {
-	client, err := newClient(tab.Protocol)
-	if err != nil {
-		m.addLog(fmt.Sprintf("%s 連線初始化失敗: %v", tab.Title, err), "failed")
-		return nil, err
-	}
-
-	if err := client.Connect(model.Site{
+	client, err := m.openClient(model.Site{
 		ID:            tab.SiteID,
 		Name:          tab.Title,
 		Protocol:      tab.Protocol,
@@ -44,8 +38,8 @@ func (m *Manager) PrepareConnection(tab model.Tab) (*PreparedConnection, error) 
 		PPKPassphrase: tab.PPKPassphrase,
 		LocalPath:     tab.LocalPath,
 		RemotePath:    tab.RemotePath,
-	}); err != nil {
-		_ = client.Close()
+	})
+	if err != nil {
 		m.addLog(fmt.Sprintf("%s 連線失敗: %v", tab.Title, err), "failed")
 		return nil, err
 	}
@@ -58,6 +52,15 @@ func (m *Manager) PrepareConnection(tab model.Tab) (*PreparedConnection, error) 
 		m.addLog(fmt.Sprintf("%s 已連線到 %s", tab.Title, currentDir), "done")
 	}
 	return &PreparedConnection{client: client, RemotePath: currentDir}, nil
+}
+
+// openClient 建立連線，並讓它在日後中斷時自行恢復。
+func (m *Manager) openClient(site model.Site) (transport.Client, error) {
+	client, err := connectClient(site)
+	if err != nil {
+		return nil, err
+	}
+	return newReconnectingClient(site, client, connectClient, m.addLog), nil
 }
 
 // CommitConnection 只更新索引；呼叫端釋放狀態鎖後再執行傳回的清理函式。

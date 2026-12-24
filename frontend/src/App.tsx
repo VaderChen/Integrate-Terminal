@@ -102,6 +102,7 @@ export default function App() {
           showTrayIcon: payload.config?.showTrayIcon ?? false,
           rememberWindowPosition: payload.config?.rememberWindowPosition ?? false,
           telnetLocalEcho: payload.config?.telnetLocalEcho ?? true,
+          disableFolderCompression: payload.config?.disableFolderCompression ?? false,
           restServerEnabled: payload.config?.restServerEnabled ?? false,
           restServerPort: payload.config?.restServerPort ?? 18080,
           language: payload.config?.language ?? '',
@@ -385,6 +386,7 @@ export default function App() {
     handleShowTrayIconChange,
     handleRememberWindowPositionChange,
     handleTelnetLocalEchoChange,
+    handleFolderCompressionChange,
     handleRESTServerEnabledChange,
     handleRESTServerPortChange,
     handleRestoreTabsChange,
@@ -630,6 +632,7 @@ export default function App() {
         onShowTrayIconChange={handleShowTrayIconChange}
         onRememberWindowPositionChange={handleRememberWindowPositionChange}
         onTelnetLocalEchoChange={handleTelnetLocalEchoChange}
+        onFolderCompressionChange={handleFolderCompressionChange}
         onRESTServerEnabledChange={handleRESTServerEnabledChange}
         onRESTServerPortChange={handleRESTServerPortChange}
         onFontScaleChange={handleFontScaleChange}

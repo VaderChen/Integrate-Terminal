@@ -2,13 +2,9 @@ package session
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"net"
-	"strconv"
 	"sync"
-	"time"
 
 	"IntegTERM/internal/model"
 	"IntegTERM/internal/sshutil"
@@ -20,7 +16,7 @@ import (
 type sshTerminalSession struct {
 	inputMu        sync.Mutex
 	id             string
-	client         *ssh.Client
+	client         *sshutil.Client
 	session        *ssh.Session
 	stdin          io.WriteCloser
 	lock           sync.Mutex
@@ -28,88 +24,27 @@ type sshTerminalSession struct {
 	outputSequence uint64
 }
 
-const sshOutputBufferLimit = 128 * 1024
+const (
+	sshOutputBufferLimit = 128 * 1024
+	// 單次讀取涵蓋一個完整 SSH 封包，大量輸出時合併成較少的畫面更新；少量輸出仍立即送出。
+	terminalReadSize = 32 * 1024
+)
 
 func (m *Manager) StartSSHSession(ctx context.Context, site model.Site) (string, error) {
 	sessionID := fmt.Sprintf("ssh-%s", uuid.NewString())
 
-	authMethods := make([]ssh.AuthMethod, 0, 2)
-	if site.Password != "" {
-		authMethods = append(authMethods, ssh.Password(site.Password))
-	}
-	if site.PPKPath != "" {
-		signer, err := sshutil.SignerFromPPK(site.PPKPath, site.PPKPassphrase)
-		if err != nil {
-			return "", fmt.Errorf("load ppk: %w", err)
-		}
-		authMethods = append(authMethods, ssh.PublicKeys(signer))
-	}
-	if len(authMethods) == 0 {
-		return "", fmt.Errorf("missing ssh auth method")
-	}
-
-	hostKeyCallback, err := sshutil.KnownHostsCallback()
+	client, err := sshutil.DialSite(site)
 	if err != nil {
 		return "", err
 	}
 
-	sshConfig := &ssh.ClientConfig{
-		User:            site.Username,
-		Auth:            authMethods,
-		HostKeyCallback: hostKeyCallback,
-		Timeout:         10 * time.Second,
-	}
-
-	client, err := sshutil.Dial("tcp", net.JoinHostPort(site.Host, strconv.Itoa(site.Port)), sshConfig)
-	if err != nil {
-		var trustErr *sshutil.HostTrustRequiredError
-		if errors.As(err, &trustErr) {
-			return "", trustErr
-		}
-		return "", err
-	}
-
-	sshSession, err := client.NewSession()
-	if err != nil {
-		_ = client.Close()
-		return "", err
-	}
-
-	stdin, err := sshSession.StdinPipe()
-	if err != nil {
-		_ = sshSession.Close()
-		_ = client.Close()
-		return "", err
-	}
-
-	stdout, err := sshSession.StdoutPipe()
-	if err != nil {
-		_ = sshSession.Close()
-		_ = client.Close()
-		return "", err
-	}
-
-	stderr, err := sshSession.StderrPipe()
-	if err != nil {
-		_ = sshSession.Close()
-		_ = client.Close()
-		return "", err
-	}
-
-	if err := sshSession.RequestPty("xterm-256color", 32, 120, ssh.TerminalModes{
-		ssh.ECHO:          1,
-		ssh.TTY_OP_ISPEED: 14400,
-		ssh.TTY_OP_OSPEED: 14400,
+	var sshSession *ssh.Session
+	var stdin io.WriteCloser
+	var stdout, stderr io.Reader
+	if err := client.Within(sshutil.SetupTimeout, func() (err error) {
+		sshSession, stdin, stdout, stderr, err = openSSHShell(client.Client)
+		return err
 	}); err != nil {
-		_ = sshSession.Close()
-		_ = client.Close()
-		return "", err
-	}
-
-	_ = sshSession.Setenv("PROMPT_COMMAND", `printf '\033]9;cwd=%s\007' "$PWD"${PROMPT_COMMAND:+;$PROMPT_COMMAND}`)
-
-	if err := sshSession.Shell(); err != nil {
-		_ = sshSession.Close()
 		_ = client.Close()
 		return "", err
 	}
@@ -131,9 +66,34 @@ func (m *Manager) StartSSHSession(ctx context.Context, site model.Site) (string,
 	return sessionID, nil
 }
 
+func openSSHShell(client *ssh.Client) (session *ssh.Session, stdin io.WriteCloser, stdout, stderr io.Reader, err error) {
+	if session, err = client.NewSession(); err != nil {
+		return
+	}
+	if stdin, err = session.StdinPipe(); err != nil {
+		return
+	}
+	if stdout, err = session.StdoutPipe(); err != nil {
+		return
+	}
+	if stderr, err = session.StderrPipe(); err != nil {
+		return
+	}
+	if err = session.RequestPty("xterm-256color", 32, 120, ssh.TerminalModes{
+		ssh.ECHO:          1,
+		ssh.TTY_OP_ISPEED: 14400,
+		ssh.TTY_OP_OSPEED: 14400,
+	}); err != nil {
+		return
+	}
+	_ = session.Setenv("PROMPT_COMMAND", `printf '\033]9;cwd=%s\007' "$PWD"${PROMPT_COMMAND:+;$PROMPT_COMMAND}`)
+	err = session.Shell()
+	return
+}
+
 func (m *Manager) streamSSHOutput(ctx context.Context, session *sshTerminalSession, reader io.Reader) {
 	outputEvent := "ssh:output:" + session.id
-	buffer := make([]byte, 4096)
+	buffer := make([]byte, terminalReadSize)
 	var pending []byte
 	var pendingControl []byte
 	for {
@@ -200,6 +160,11 @@ func (m *Manager) GetSSHOutputBuffer(sessionID string) string {
 func (m *Manager) watchSSHExit(ctx context.Context, session *sshTerminalSession) {
 	_ = session.session.Wait()
 	_ = session.client.Close()
+	if session.client.Unresponsive() {
+		const reason = "伺服器沒有回應，連線已中斷"
+		m.addLog("SSH 終端："+reason, "failed")
+		emitSessionEvent(ctx, fmt.Sprintf("ssh:error:%s", session.id), reason)
+	}
 	emitSessionEvent(ctx, fmt.Sprintf("ssh:closed:%s", session.id))
 	m.removeSSHSession(session.id)
 }

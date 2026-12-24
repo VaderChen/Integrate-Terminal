@@ -55,6 +55,8 @@ export type Messages = {
   settingsRememberWindowPositionHint: string;
   settingsTelnetLocalEcho: string;
   settingsTelnetLocalEchoHint: string;
+  settingsFolderCompression: string;
+  settingsFolderCompressionHint: string;
   settingsSystemHint: string;
   settingsSkillTitle: string;
   settingsSkillHint: string;

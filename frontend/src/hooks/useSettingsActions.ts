@@ -65,6 +65,10 @@ export function useSettingsActions({ config, setConfig, activeTabRef, refreshPan
     await saveConfig({ telnetLocalEcho });
   };
 
+  const handleFolderCompressionChange = async (enabled: boolean) => {
+    await saveConfig({ disableFolderCompression: !enabled });
+  };
+
   const handleRESTServerEnabledChange = async (restServerEnabled: boolean, restServerPort = current.current.restServerPort) => {
     await saveConfig({ restServerEnabled, restServerPort });
   };
@@ -89,6 +93,7 @@ export function useSettingsActions({ config, setConfig, activeTabRef, refreshPan
     handleShowTrayIconChange,
     handleRememberWindowPositionChange,
     handleTelnetLocalEchoChange,
+    handleFolderCompressionChange,
     handleRESTServerEnabledChange,
     handleRESTServerPortChange,
     handleRestoreTabsChange,

@@ -16,6 +16,7 @@ export const fallbackBootstrap: BootstrapPayload = {
     showTrayIcon: false,
     rememberWindowPosition: false,
     telnetLocalEcho: true,
+    disableFolderCompression: false,
     restServerEnabled: false,
     restServerPort: 18080,
     fontScale: 'medium',

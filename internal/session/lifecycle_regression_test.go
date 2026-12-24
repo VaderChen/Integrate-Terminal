@@ -20,10 +20,10 @@ func TestCloseTelnetInterruptsBlockedInput(t *testing.T) {
 	m.telnetSessions[s.id] = s
 	done := make(chan error, 1)
 	go func() { done <- m.WriteTelnetInput(s.id, strings.Repeat("x", 1024)) }()
-	// 確認寫入持有狀態鎖，再驗證關閉不會等待它。
+	// 確認寫入持有輸入鎖，再驗證關閉不會等待它。
 	deadline := time.Now().Add(time.Second)
-	for s.lock.TryLock() {
-		s.lock.Unlock()
+	for s.inputMu.TryLock() {
+		s.inputMu.Unlock()
 		if time.Now().After(deadline) {
 			t.Fatal("write did not start")
 		}

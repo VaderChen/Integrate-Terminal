@@ -12,17 +12,20 @@ import (
 // downloadFile writes inside an already-open root, so symlink changes cannot
 // redirect directory creation, the temporary file, or the final rename outside
 // the selected destination. The existing file remains untouched until commit.
-func downloadFile(root *os.Root, relativePath string, receive func(io.Writer) error) error {
+//
+// 強制寫入磁碟每次約需 5 毫秒，大量小檔時會成為主要成本。bulk 表示檔案屬於整個資料夾的傳輸：
+// 新檔案交由系統寫入，只有取代既有檔案時才等待，避免斷電時同時失去新舊內容。
+func downloadFile(root *os.Root, relativePath string, bulk bool, receive func(io.Writer) error) error {
 	parent := filepath.Dir(relativePath)
 	if err := root.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	mode := os.FileMode(0o600)
+	mode, syncBeforeCommit := os.FileMode(0o600), !bulk
 	if info, err := root.Lstat(relativePath); err == nil {
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("download destination is not a regular file: %s", relativePath)
 		}
-		mode = info.Mode().Perm()
+		mode, syncBeforeCommit = info.Mode().Perm(), true
 	} else if !os.IsNotExist(err) {
 		return err
 	}
@@ -40,9 +43,11 @@ func downloadFile(root *os.Root, relativePath string, receive func(io.Writer) er
 		_ = file.Close()
 		return err
 	}
-	if err := file.Sync(); err != nil {
-		_ = file.Close()
-		return err
+	if syncBeforeCommit {
+		if err := file.Sync(); err != nil {
+			_ = file.Close()
+			return err
+		}
 	}
 	if err := file.Close(); err != nil {
 		return err

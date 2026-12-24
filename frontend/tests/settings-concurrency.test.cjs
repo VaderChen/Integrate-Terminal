@@ -28,3 +28,18 @@ for (const failFirst of [false, true]) test(`連續設定修改保留欄位，�
  const hidden=render().handleShowHiddenFilesChange(true); await hidden;
  assert.equal(config.showHiddenFiles,true); assert.equal(config.language,'en');
 });
+
+test('壓縮傳輸開關以停用欄位儲存，並保留其他設定', async () => {
+ const harness = hookHarness();
+ let config = { theme: 'dark', disableFolderCompression: false };
+ const calls = [];
+ const load = sourceLoader({ mocks: { react: harness.react }, globals: { window: { go: { app: { App: {
+  SaveConfig: async next => { calls.push({ ...next }); return next; },
+ } } } } } });
+ const { useSettingsActions } = load('src/hooks/useSettingsActions.ts');
+ const render = () => harness.render(() => useSettingsActions({config, setConfig: next => {config = next;}, activeTabRef:{current:null}, refreshPanels:async()=>{}}));
+ await render().handleFolderCompressionChange(false);
+ assert.equal(calls[0].disableFolderCompression, true); assert.equal(calls[0].theme, 'dark');
+ await render().handleFolderCompressionChange(true);
+ assert.equal(config.disableFolderCompression, false); assert.equal(config.theme, 'dark');
+});

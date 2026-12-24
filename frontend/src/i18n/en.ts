@@ -48,6 +48,8 @@ export const enMessages: Messages = {
     settingsRememberWindowPositionHint: 'If enabled, the next launch will try to restore the previous window position and size. If the position is no longer plausible, the window will open centered on the primary screen.',
     settingsTelnetLocalEcho: 'Telnet Local Echo',
     settingsTelnetLocalEchoHint: 'Keep this enabled if the remote host does not echo your input. Turn it off if characters appear twice.',
+    settingsFolderCompression: 'Compress folders in transit',
+    settingsFolderCompressionHint: 'Compress folders before sending them over SSH and extract them on arrival. Files are sent one by one if the server does not support it.',
     settingsSystemHint: 'System-level settings for connections, paths, cache, and runtime will appear here.',
     settingsSkillTitle: 'MCP Document',
     settingsSkillHint: 'Markdown documentation describing how to use the virtual workspace, SSH, SFTP, terminal sessions, and transfer flows through standard MCP.',

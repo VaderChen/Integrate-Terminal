@@ -19,6 +19,18 @@ func newClient(protocol string) (transport.Client, error) {
 	}
 }
 
+func connectClient(site model.Site) (transport.Client, error) {
+	client, err := newClient(site.Protocol)
+	if err != nil {
+		return nil, err
+	}
+	if err := client.Connect(site); err != nil {
+		_ = client.Close()
+		return nil, err
+	}
+	return client, nil
+}
+
 func MakeTab(site model.Site) model.Tab {
 	return model.Tab{
 		ID:            fmt.Sprintf("tab-%d", time.Now().UnixNano()),

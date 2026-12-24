@@ -8,73 +8,79 @@ import (
 	"os"
 	"path"
 	"sort"
-	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pkg/sftp"
-	"golang.org/x/crypto/ssh"
 
 	"IntegTERM/internal/model"
 	"IntegTERM/internal/sshutil"
 )
 
+const homeDirTimeout = 10 * time.Second
+
 type SFTPClient struct {
-	sshClient  *ssh.Client
+	sshClient  *sshutil.Client
 	sftpClient *sftp.Client
-	homeDir    string
+	// done 在 SFTP 工作階段結束時關閉，涵蓋 SSH 斷線與伺服器只結束子系統的情況。
+	done     chan struct{}
+	homeOnce sync.Once
+	homeDir  string
+	// archiveUnavailable 記錄此連線無法執行壓縮指令，避免每個資料夾都重試。
+	archiveUnavailable atomic.Bool
 }
 
 func (c *SFTPClient) Connect(site model.Site) error {
-	authMethods := make([]ssh.AuthMethod, 0, 2)
-
-	if site.Password != "" {
-		authMethods = append(authMethods, ssh.Password(site.Password))
-	}
-	if site.PPKPath != "" {
-		signer, err := sshutil.SignerFromPPK(site.PPKPath, site.PPKPassphrase)
-		if err != nil {
-			return fmt.Errorf("load ppk: %w", err)
-		}
-		authMethods = append(authMethods, ssh.PublicKeys(signer))
-	}
-	if len(authMethods) == 0 {
-		return fmt.Errorf("missing sftp auth method")
-	}
-
-	hostKeyCallback, err := sshutil.KnownHostsCallback()
+	sshClient, err := sshutil.DialSite(site)
 	if err != nil {
 		return err
 	}
 
-	sshConfig := &ssh.ClientConfig{
-		User:            site.Username,
-		Auth:            authMethods,
-		HostKeyCallback: hostKeyCallback,
-		Timeout:         10 * time.Second,
-	}
-
-	address := net.JoinHostPort(site.Host, strconv.Itoa(site.Port))
-	sshClient, err := sshutil.Dial("tcp", address, sshConfig)
-	if err != nil {
-		var trustErr *sshutil.HostTrustRequiredError
-		if errors.As(err, &trustErr) {
-			return trustErr
-		}
+	var sftpClient *sftp.Client
+	if err := sshClient.Within(sshutil.SetupTimeout, func() (err error) {
+		// 並行寫入讓上傳不必逐包等待往返；資料仍依序送出，失敗時由 Upload 截去不連續的尾端。
+		sftpClient, err = sftp.NewClient(sshClient.Client, sftp.UseConcurrentWrites(true))
 		return err
-	}
-
-	sftpClient, err := sftp.NewClient(sshClient)
-	if err != nil {
+	}); err != nil {
 		_ = sshClient.Close()
 		return err
 	}
 
+	done := make(chan struct{})
+	go func() {
+		_ = sftpClient.Wait()
+		close(done)
+	}()
 	c.sshClient = sshClient
 	c.sftpClient = sftpClient
-	c.homeDir = c.resolveHomeDir()
+	c.done = done
 	return nil
 }
+
+// Alive 回報連線能否繼續使用，閒置後會先向伺服器確認。
+func (c *SFTPClient) Alive() bool {
+	return !c.ended() && (c.sshClient == nil || c.sshClient.Alive())
+}
+
+// ConnectionLost 判斷操作失敗是否因為連線中斷，而不是伺服器拒絕該操作。
+func (c *SFTPClient) ConnectionLost(err error) bool {
+	return c.ended() || errors.Is(err, sftp.ErrSSHFxConnectionLost) || errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed)
+}
+
+func (c *SFTPClient) ended() bool {
+	select {
+	case <-c.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// ParallelFiles 回報同一連線可同時傳輸的檔案數。SFTP 以要求編號區分回應，
+// 小檔案的時間多半花在等待往返，少量並行即可縮短，也不會占用過多伺服器檔案控制代碼。
+func (c *SFTPClient) ParallelFiles() int { return 4 }
 
 func (c *SFTPClient) List(remotePath string) ([]model.FileEntry, error) {
 	if c.sftpClient == nil {
@@ -134,7 +140,10 @@ func (c *SFTPClient) CurrentDir() (string, error) {
 	return c.sftpClient.Getwd()
 }
 
+// HomeDir 傳回登入 shell 的起始目錄。只有解析 ~ 的上傳需要，首次使用時才查詢，
+// 避免每次連線都多等待一次遠端 shell 啟動。
 func (c *SFTPClient) HomeDir() string {
+	c.homeOnce.Do(func() { c.homeDir = c.resolveHomeDir() })
 	return c.homeDir
 }
 
@@ -159,6 +168,12 @@ func (c *SFTPClient) Upload(localPath, remotePath string, progress func(transfer
 		return err
 	}
 	transferred, copyErr := io.Copy(dst, newProgressReader(src, info.Size(), progress))
+	if copyErr != nil {
+		// 並行寫入失敗時，較後面的區塊可能已寫入而留下空洞，只保留確定連續的內容。
+		if offset, err := dst.Seek(0, io.SeekCurrent); err == nil {
+			_ = dst.Truncate(offset)
+		}
+	}
 	closeErr := dst.Close()
 	if copyErr != nil {
 		return copyErr
@@ -230,30 +245,40 @@ func (c *SFTPClient) RemoveDir(remotePath string) error {
 }
 
 func (c *SFTPClient) Close() error {
+	// 先關閉 SSH。SFTP 的關閉會等待伺服器結束工作階段，線路失效時將無法返回。
+	var err error
+	if c.sshClient != nil {
+		err = c.sshClient.Close()
+	}
 	if c.sftpClient != nil {
 		_ = c.sftpClient.Close()
 	}
-	if c.sshClient != nil {
-		return c.sshClient.Close()
-	}
-	return nil
+	return err
 }
 
 func (c *SFTPClient) resolveHomeDir() string {
 	if c.sshClient == nil {
 		return ""
 	}
-
-	session, err := c.sshClient.NewSession()
-	if err != nil {
+	result := make(chan string, 1)
+	go func() {
+		session, err := c.sshClient.NewSession()
+		if err != nil {
+			result <- ""
+			return
+		}
+		defer session.Close()
+		output, err := session.Output("pwd")
+		if err != nil {
+			output = nil
+		}
+		result <- strings.TrimSpace(string(output))
+	}()
+	// 只開放 SFTP 的伺服器可能不回應命令；逾時只放棄查詢，等待中的工作在連線關閉時結束。
+	select {
+	case home := <-result:
+		return home
+	case <-time.After(homeDirTimeout):
 		return ""
 	}
-	defer session.Close()
-
-	output, err := session.Output("pwd")
-	if err != nil {
-		return ""
-	}
-
-	return strings.TrimSpace(string(output))
 }

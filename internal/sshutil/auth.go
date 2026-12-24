@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/kayrus/putty"
@@ -67,19 +68,28 @@ func (e *HostTrustRequiredError) Error() string {
 }
 
 func KnownHostsCallback() (ssh.HostKeyCallback, error) {
-	paths, err := knownHostsFiles()
+	callback, err := loadKnownHosts()
 	if err != nil {
 		return nil, err
 	}
+	return requireTrustedHost(callback), nil
+}
 
-	var callback ssh.HostKeyCallback
-	if len(paths) > 0 {
-		callback, err = knownhosts.New(paths...)
-		if err != nil {
-			return nil, fmt.Errorf("load known_hosts: %w", err)
-		}
+// loadKnownHosts 沒有任何 known_hosts 檔案時傳回 nil。
+func loadKnownHosts() (ssh.HostKeyCallback, error) {
+	paths, err := knownHostsFiles()
+	if err != nil || len(paths) == 0 {
+		return nil, err
 	}
+	callback, err := knownhosts.New(paths...)
+	if err != nil {
+		return nil, fmt.Errorf("load known_hosts: %w", err)
+	}
+	return callback, nil
+}
 
+// requireTrustedHost 將未知或不符的主機金鑰轉為可供使用者確認的提示。
+func requireTrustedHost(callback ssh.HostKeyCallback) ssh.HostKeyCallback {
 	return func(hostname string, remote net.Addr, key ssh.PublicKey) error {
 		if callback != nil {
 			if err := callback(hostname, remote, key); err == nil {
@@ -115,7 +125,58 @@ func KnownHostsCallback() (ssh.HostKeyCallback, error) {
 			FingerprintSHA256: ssh.FingerprintSHA256(key),
 			AuthorizedKey:     strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))),
 		}
-	}, nil
+	}
+}
+
+// lookupAddr 與 lookupKey 只用來查詢已記錄的金鑰，永遠不會通過驗證。
+type lookupAddr string
+
+func (lookupAddr) Network() string  { return "tcp" }
+func (a lookupAddr) String() string { return string(a) }
+
+type lookupKey struct{}
+
+func (lookupKey) Type() string    { return "" }
+func (lookupKey) Marshal() []byte { return nil }
+func (lookupKey) Verify([]byte, *ssh.Signature) error {
+	return errors.New("lookup key cannot verify signatures")
+}
+
+// KnownHostKeyAlgorithms 依 known_hosts 傳回 address（host:port）的主機金鑰協商順序；
+// 沒有紀錄時傳回 nil，沿用預設順序。
+func KnownHostKeyAlgorithms(address string) []string {
+	callback, err := loadKnownHosts()
+	if err != nil {
+		return nil
+	}
+	return preferKnownHostKeys(callback, address)
+}
+
+// preferKnownHostKeys 讓握手優先採用已信任的金鑰類型。伺服器常同時提供多種主機金鑰，
+// 未指定順序時可能協商出另一種未記錄的金鑰，而被誤判為指紋不符。
+// 其餘類型仍保留在後，伺服器真正更換金鑰時照常提示。
+func preferKnownHostKeys(callback ssh.HostKeyCallback, address string) []string {
+	var keyErr *knownhosts.KeyError
+	if callback == nil || !errors.As(callback(address, lookupAddr(address), lookupKey{}), &keyErr) || len(keyErr.Want) == 0 {
+		return nil
+	}
+	available := append(ssh.SupportedAlgorithms().HostKeys, ssh.InsecureAlgorithms().HostKeys...)
+	var preferred, known, others []string
+	for _, algorithm := range available {
+		switch {
+		case strings.Contains(algorithm, "-cert-"):
+			// 維持憑證優先，不改變以 @cert-authority 信任主機的既有行為。
+			preferred = append(preferred, algorithm)
+		case slices.ContainsFunc(keyErr.Want, func(key knownhosts.KnownKey) bool {
+			return key.Key.Type() == algorithm ||
+				key.Key.Type() == ssh.KeyAlgoRSA && (algorithm == ssh.KeyAlgoRSASHA256 || algorithm == ssh.KeyAlgoRSASHA512)
+		}):
+			known = append(known, algorithm)
+		default:
+			others = append(others, algorithm)
+		}
+	}
+	return slices.Concat(preferred, known, others)
 }
 
 func knownHostsFiles() ([]string, error) {

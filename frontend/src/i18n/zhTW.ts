@@ -48,6 +48,8 @@ export const zhTWMessages: Messages = {
     settingsRememberWindowPositionHint: '若開啟，下次啟動會嘗試恢復上次視窗的位置與尺寸；若位置已不合理，會改回主螢幕中央。',
     settingsTelnetLocalEcho: 'Telnet 本地回顯',
     settingsTelnetLocalEchoHint: '若遠端主機不會回顯你輸入的字元，可保持開啟；若出現重複字元，請關閉。',
+    settingsFolderCompression: '壓縮傳輸資料夾',
+    settingsFolderCompressionHint: '透過 SSH 傳輸資料夾時先壓縮，抵達後自動解壓縮。伺服器不支援時會改為逐檔傳輸。',
     settingsSystemHint: '這裡會放置連線、路徑、快取與執行環境等系統層級設定。',
     settingsSkillTitle: 'MCP 說明文件',
     settingsSkillHint: '以 Markdown 格式說明如何透過標準 MCP 使用虛擬工作區，並控制 SSH、SFTP、Terminal 與傳輸流程。',

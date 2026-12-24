@@ -78,6 +78,7 @@ type Config struct {
 	ShowTrayIcon                 bool     `json:"showTrayIcon"`
 	RememberWindowPosition       bool     `json:"rememberWindowPosition"`
 	TelnetLocalEcho              bool     `json:"telnetLocalEcho"`
+	DisableFolderCompression     bool     `json:"disableFolderCompression"` // 以停用表示，舊設定檔與既有 REST 呼叫端維持啟用
 	RESTServerEnabled            bool     `json:"restServerEnabled"`
 	RESTServerPort               int      `json:"restServerPort"`
 	FontScale                    string   `json:"fontScale"`

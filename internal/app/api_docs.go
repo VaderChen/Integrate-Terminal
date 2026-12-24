@@ -436,7 +436,7 @@ func restConfigRequestExample() map[string]any {
 		"proUnlock": false, "lastActiveTab": "", "restoreTabsOnStart": true,
 		"closeTerminalTabOnDisconnect": false, "showHiddenFiles": false,
 		"showTrayIcon": false, "rememberWindowPosition": true, "telnetLocalEcho": false,
-		"restServerEnabled": false, "restServerPort": 18080,
+		"disableFolderCompression": false, "restServerEnabled": false, "restServerPort": 18080,
 		"fontScale": "medium", "language": "en", "theme": "neutral", "siteFolders": []string{},
 	}
 }

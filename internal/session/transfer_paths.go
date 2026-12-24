@@ -7,21 +7,19 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 
 	"IntegTERM/internal/model"
 	"IntegTERM/internal/transport"
 )
 
-func (m *Manager) uploadPathWithQueue(client transport.Client, localPath, remotePath, displayPath string) error {
-	return m.uploadPathWithParent(client, localPath, remotePath, displayPath, "")
+func (m *Manager) uploadPathWithQueue(client transport.Client, localPath, remotePath, displayPath string, slots chan struct{}) error {
+	return m.uploadPathWithAncestors(client, localPath, remotePath, displayPath, "", nil, slots)
 }
 
-func (m *Manager) uploadPathWithParent(client transport.Client, localPath, remotePath, displayPath, parentID string) error {
-	return m.uploadPathWithAncestors(client, localPath, remotePath, displayPath, parentID, nil)
-}
-
-func (m *Manager) uploadPathWithAncestors(client transport.Client, localPath, remotePath, displayPath, parentID string, ancestors []os.FileInfo) (err error) {
+func (m *Manager) uploadPathWithAncestors(client transport.Client, localPath, remotePath, displayPath, parentID string, ancestors []os.FileInfo, slots chan struct{}) (err error) {
 	itemID := m.addChildTransfer(displayPath, "upload", parentID)
 	defer func() { m.finishPathTransfer(itemID, err) }()
 	if !m.awaitTransferActive(itemID, 0) {
@@ -37,7 +35,13 @@ func (m *Manager) uploadPathWithAncestors(client transport.Client, localPath, re
 				return fmt.Errorf("upload directory cycle: %s", localPath)
 			}
 		}
-		ancestors = append(ancestors, info)
+		if parentID == "" {
+			if handled, err := m.uploadFolderArchive(client, itemID, localPath, remotePath, displayPath); handled {
+				return err
+			}
+		}
+		// 子項可能並行處理，不能共用可再擴充的底層陣列。
+		ancestors = append(slices.Clip(ancestors), info)
 		if err := client.Mkdir(remotePath); err != nil && !remoteDirectoryExists(client, remotePath) {
 			return err
 		}
@@ -45,16 +49,30 @@ func (m *Manager) uploadPathWithAncestors(client transport.Client, localPath, re
 		if err != nil {
 			return err
 		}
+		batch := fileBatch{slots: slots}
 		for _, entry := range entries {
 			if !m.awaitTransferActive(itemID, m.transferProgress(itemID)) {
-				return transport.ErrTransferCancelled
+				err = transport.ErrTransferCancelled
+				break
 			}
 			if isHiddenName(entry.Name()) {
 				continue
 			}
-			if err := m.uploadPathWithAncestors(client, filepath.Join(localPath, entry.Name()), path.Join(remotePath, entry.Name()), filepath.ToSlash(filepath.Join(displayPath, entry.Name())), itemID, ancestors); err != nil {
-				return err
+			childPath := filepath.Join(localPath, entry.Name())
+			upload := func(slots chan struct{}) error {
+				return m.uploadPathWithAncestors(client, childPath, path.Join(remotePath, entry.Name()), filepath.ToSlash(filepath.Join(displayPath, entry.Name())), itemID, ancestors, slots)
 			}
+			if isLocalDirectory(childPath) {
+				err = upload(slots)
+			} else {
+				err = batch.add(entry.Name(), func() error { return upload(nil) })
+			}
+			if err != nil {
+				break
+			}
+		}
+		if err := batch.wait(err); err != nil {
+			return err
 		}
 	} else {
 		if !info.Mode().IsRegular() {
@@ -71,7 +89,12 @@ func (m *Manager) uploadPathWithAncestors(client transport.Client, localPath, re
 	return nil
 }
 
-func (m *Manager) downloadPathWithQueue(client transport.Client, remotePath, localPath, displayPath string) error {
+func isLocalDirectory(name string) bool {
+	info, err := os.Stat(name)
+	return err == nil && info.IsDir()
+}
+
+func (m *Manager) downloadPathWithQueue(client transport.Client, remotePath, localPath, displayPath string, knownEntry *model.FileEntry, slots chan struct{}) error {
 	if err := os.MkdirAll(filepath.Dir(localPath), 0o755); err != nil {
 		return err
 	}
@@ -80,10 +103,10 @@ func (m *Manager) downloadPathWithQueue(client transport.Client, remotePath, loc
 		return err
 	}
 	defer root.Close()
-	return m.downloadPathWithParent(client, remotePath, root, filepath.Base(localPath), displayPath, "", nil)
+	return m.downloadPathWithParent(client, remotePath, root, filepath.Base(localPath), displayPath, "", knownEntry, slots)
 }
 
-func (m *Manager) downloadPathWithParent(client transport.Client, remotePath string, root *os.Root, relativePath, displayPath, parentID string, knownEntry *model.FileEntry) (err error) {
+func (m *Manager) downloadPathWithParent(client transport.Client, remotePath string, root *os.Root, relativePath, displayPath, parentID string, knownEntry *model.FileEntry, slots chan struct{}) (err error) {
 	itemID := m.addChildTransfer(displayPath, "download", parentID)
 	defer func() { m.finishPathTransfer(itemID, err) }()
 	if !m.awaitTransferActive(itemID, 0) {
@@ -99,6 +122,11 @@ func (m *Manager) downloadPathWithParent(client transport.Client, remotePath str
 		}
 	}
 	if entry.IsDir {
+		if parentID == "" {
+			if handled, err := m.downloadFolderArchive(client, itemID, remotePath, root, relativePath, displayPath, slots); handled {
+				return err
+			}
+		}
 		entries, err := client.List(remotePath)
 		if err != nil {
 			return err
@@ -112,16 +140,29 @@ func (m *Manager) downloadPathWithParent(client transport.Client, remotePath str
 		if err := root.MkdirAll(relativePath, 0o755); err != nil {
 			return err
 		}
+		batch := fileBatch{slots: slots}
 		for _, child := range entries {
 			if !m.awaitTransferActive(itemID, m.transferProgress(itemID)) {
-				return transport.ErrTransferCancelled
+				err = transport.ErrTransferCancelled
+				break
 			}
-			if err := m.downloadPathWithParent(client, path.Join(remotePath, child.Name), root, filepath.Join(relativePath, child.Name), filepath.ToSlash(filepath.Join(displayPath, child.Name)), itemID, &child); err != nil {
-				return err
+			download := func(slots chan struct{}) error {
+				return m.downloadPathWithParent(client, path.Join(remotePath, child.Name), root, filepath.Join(relativePath, child.Name), filepath.ToSlash(filepath.Join(displayPath, child.Name)), itemID, &child, slots)
+			}
+			if child.IsDir {
+				err = download(slots)
+			} else {
+				err = batch.add(child.Name, func() error { return download(nil) })
+			}
+			if err != nil {
+				break
 			}
 		}
+		if err := batch.wait(err); err != nil {
+			return err
+		}
 	} else {
-		if err := downloadFile(root, relativePath, func(destination io.Writer) error {
+		if err := downloadFile(root, relativePath, parentID != "", func(destination io.Writer) error {
 			if !m.awaitTransferActive(itemID, 0) {
 				return transport.ErrTransferCancelled
 			}
@@ -178,44 +219,89 @@ func remoteDirectoryExists(client transport.Client, remotePath string) bool {
 	return err == nil && entry.IsDir
 }
 
+// deleteRequests 是刪除時同時等待回應的要求數。刪除不占用檔案控制代碼，可以多於傳輸的檔案數。
+const deleteRequests = 16
+
+// deleteRemotePathRecursive 先列出整個目錄樹，再刪除檔案，最後由深至淺刪除目錄。
+// 任何目錄無法列出或含有不合法名稱時，不會刪除任何內容。
 func (m *Manager) deleteRemotePathRecursive(client transport.Client, remotePath string) error {
 	entry, err := client.Stat(remotePath)
 	if err != nil {
 		return err
 	}
-	if entry.IsDir {
-		entries, err := client.List(remotePath)
-		if err != nil {
-			return err
+	if !entry.IsDir {
+		if err := client.Remove(remotePath); err != nil {
+			return fmt.Errorf("delete remote path failed: %s: %w", remotePath, err)
 		}
-		for _, entry := range entries {
-			if err := transport.ValidateEntryName(entry.Name); err != nil {
-				return err
-			}
-		}
-		for _, entry := range entries {
-			childPath := path.Join(remotePath, entry.Name)
-			if entry.IsDir {
-				if err := m.deleteRemotePathRecursive(client, childPath); err != nil {
-					return err
-				}
-				continue
-			}
-			if err := client.Remove(childPath); err != nil {
-				return err
-			}
-		}
-	}
-
-	if err := client.Remove(remotePath); err == nil {
 		return nil
 	}
 
-	if remover, ok := client.(interface{ RemoveDir(string) error }); ok {
-		if err := remover.RemoveDir(remotePath); err == nil {
+	slots := transferSlots(client)
+	if slots != nil {
+		slots = make(chan struct{}, deleteRequests)
+	}
+	var files []string
+	levels := [][]string{{remotePath}}
+	for {
+		var mu sync.Mutex
+		var next []string
+		err := forEachRemotePath(slots, levels[len(levels)-1], func(directory string) error {
+			entries, err := client.List(directory)
+			if err != nil {
+				return err
+			}
+			for _, entry := range entries {
+				if err := transport.ValidateEntryName(entry.Name); err != nil {
+					return err
+				}
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			for _, entry := range entries {
+				if entry.IsDir {
+					next = append(next, path.Join(directory, entry.Name))
+				} else {
+					files = append(files, path.Join(directory, entry.Name))
+				}
+			}
 			return nil
+		})
+		if err != nil {
+			return err
 		}
+		if len(next) == 0 {
+			break
+		}
+		levels = append(levels, next)
 	}
 
-	return fmt.Errorf("delete remote path failed: %s", remotePath)
+	if err := forEachRemotePath(slots, files, client.Remove); err != nil {
+		return err
+	}
+	removeDirectory := client.Remove
+	if remover, ok := client.(interface{ RemoveDir(string) error }); ok {
+		removeDirectory = remover.RemoveDir
+	}
+	for _, directories := range slices.Backward(levels) {
+		if err := forEachRemotePath(slots, directories, func(directory string) error {
+			if err := removeDirectory(directory); err != nil {
+				return fmt.Errorf("delete remote path failed: %s: %w", directory, err)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// forEachRemotePath 以 slots 限制的數量並行處理互不相依的遠端路徑，並傳回第一個錯誤。
+func forEachRemotePath(slots chan struct{}, paths []string, work func(string) error) error {
+	batch := fileBatch{slots: slots}
+	for _, remotePath := range paths {
+		if err := batch.start(func() error { return work(remotePath) }); err != nil {
+			break
+		}
+	}
+	return batch.wait(nil)
 }

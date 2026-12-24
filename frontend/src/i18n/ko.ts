@@ -48,6 +48,8 @@ export const koMessages: Messages = {
     settingsRememberWindowPositionHint: '켜 두면 다음 실행 시 마지막 창 위치와 크기로 복원합니다. 위치가 유효하지 않으면 기본 화면 중앙으로 되돌립니다.',
     settingsTelnetLocalEcho: 'Telnet 로컬 에코',
     settingsTelnetLocalEchoHint: '원격 호스트가 입력 문자를 되돌려주지 않으면 켜 두세요. 문자가 두 번 보이면 끄세요.',
+    settingsFolderCompression: '폴더 압축 전송',
+    settingsFolderCompressionHint: 'SSH로 폴더를 전송할 때 압축하고 도착하면 자동으로 압축을 풉니다. 서버가 지원하지 않으면 파일별로 전송합니다.',
     settingsSystemHint: '연결, 경로, 캐시, 실행 환경 같은 시스템 수준 설정이 여기에 표시됩니다.',
     settingsSkillTitle: 'MCP 문서',
     settingsSkillHint: '표준 MCP를 통해 가상 작업 공간, SSH, SFTP, Terminal, 전송 흐름을 사용하는 방법을 Markdown 형식으로 설명합니다.',

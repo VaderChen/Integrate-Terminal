@@ -14,12 +14,14 @@ func NewMCP() *App {
 }
 
 func newMCPWithStore(data *store.Store) *App {
-	return &App{
+	app := &App{
 		store:          data,
 		sessionManager: session.NewManager(),
 		lastActivity:   make(map[string]time.Time),
 		operations:     make(map[string]RESTOperation),
 	}
+	app.sessionManager.SetFolderCompression(app.folderCompressionEnabled)
+	return app
 }
 
 // MCPStartup leaves persisted state unloaded until site discovery is requested.

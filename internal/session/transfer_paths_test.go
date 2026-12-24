@@ -68,9 +68,9 @@ func TestCancelDirectoryStopsChildren(t *testing.T) {
 			}
 			var err error
 			if direction == "upload" {
-				err = m.uploadPathWithQueue(c, root, "/remote", "root")
+				err = m.uploadPathWithQueue(c, root, "/remote", "root", nil)
 			} else {
-				err = m.downloadPathWithQueue(c, "/remote", filepath.Join(t.TempDir(), "root"), "root")
+				err = m.downloadPathWithQueue(c, "/remote", filepath.Join(t.TempDir(), "root"), "root", nil, nil)
 			}
 			if !errors.Is(err, transport.ErrTransferCancelled) || !reflect.DeepEqual(transferred, []string{"a"}) {
 				t.Fatalf("transferred=%v err=%v", transferred, err)
@@ -101,7 +101,7 @@ func TestPauseDirectoryBlocksActiveChild(t *testing.T) {
 		}
 		return nil
 	}}
-	go func() { done <- m.uploadPathWithQueue(c, root, "/remote", "root") }()
+	go func() { done <- m.uploadPathWithQueue(c, root, "/remote", "root", nil) }()
 	<-started
 	var parentID string
 	for _, item := range m.SampleTransfers() {
@@ -140,7 +140,7 @@ func TestDownloadUsesStatInsteadOfListToClassifyFile(t *testing.T) {
 		},
 	}
 	local := filepath.Join(t.TempDir(), "a.txt")
-	if err := m.downloadPathWithQueue(c, "/a.txt", local, "a.txt"); err != nil {
+	if err := m.downloadPathWithQueue(c, "/a.txt", local, "a.txt", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(downloaded, []string{"/a.txt"}) {
@@ -180,7 +180,7 @@ func TestDownloadPreservesExistingFileUntilSuccessfulCommit(t *testing.T) {
 				}
 				return nil
 			}}
-			err := m.downloadPathWithQueue(c, "/existing.txt", local, "existing.txt")
+			err := m.downloadPathWithQueue(c, "/existing.txt", local, "existing.txt", nil, nil)
 			want := "original content"
 			if outcome == "success" {
 				want = "new content"
@@ -207,7 +207,7 @@ func TestDownloadRejectsUnsafeRemoteEntryNames(t *testing.T) {
 			m := NewManager()
 			downloaded := false
 			c := &transferTestClient{stat: func(string) (model.FileEntry, error) { return model.FileEntry{IsDir: true}, nil }, list: func(string) ([]model.FileEntry, error) { return []model.FileEntry{{Name: name}}, nil }, download: func(string, io.Writer, func(int64, int64, int64) bool) error { downloaded = true; return nil }}
-			if err := m.downloadPathWithQueue(c, "/remote", filepath.Join(t.TempDir(), "download"), "remote"); err == nil {
+			if err := m.downloadPathWithQueue(c, "/remote", filepath.Join(t.TempDir(), "download"), "remote", nil, nil); err == nil {
 				t.Fatal("unsafe filename accepted")
 			}
 			if downloaded {
@@ -242,7 +242,7 @@ func TestDownloadCannotFollowSymlinkOutsideRoot(t *testing.T) {
 			if directory {
 				relative = filepath.Join("link", "existing")
 			}
-			err = downloadFile(root, relative, func(w io.Writer) error { _, err := io.WriteString(w, "overwrite"); return err })
+			err = downloadFile(root, relative, false, func(w io.Writer) error { _, err := io.WriteString(w, "overwrite"); return err })
 			if err == nil {
 				t.Fatal("download followed symlink outside root")
 			}

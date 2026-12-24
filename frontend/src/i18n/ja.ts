@@ -48,6 +48,8 @@ export const jaMessages: Messages = {
     settingsRememberWindowPositionHint: '有効にすると次回起動時に前回の位置とサイズを復元します。位置が不正な場合は主画面中央に戻します。',
     settingsTelnetLocalEcho: 'Telnet ローカルエコー',
     settingsTelnetLocalEchoHint: 'リモートホストが入力文字を表示しない場合は有効のままにしてください。文字が二重表示される場合は無効にしてください。',
+    settingsFolderCompression: 'フォルダーを圧縮して転送',
+    settingsFolderCompressionHint: 'SSH でフォルダーを転送する際に圧縮し、到着後に自動で展開します。サーバーが対応していない場合は 1 ファイルずつ転送します。',
     settingsSystemHint: '接続、パス、キャッシュ、実行環境などのシステム設定はここに配置されます。',
     settingsSkillTitle: 'MCP ドキュメント',
     settingsSkillHint: '標準 MCP を通じた仮想ワークスペース、SSH、SFTP、Terminal、転送処理の使用方法を Markdown 形式で説明します。',

@@ -79,6 +79,7 @@ export type Config = {
   showTrayIcon: boolean;
   rememberWindowPosition: boolean;
   telnetLocalEcho: boolean;
+  disableFolderCompression: boolean;
   restServerEnabled: boolean;
   restServerPort: number;
   fontScale: 'xsmall' | 'small' | 'medium' | 'large' | 'xlarge';

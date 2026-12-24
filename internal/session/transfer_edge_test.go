@@ -41,7 +41,7 @@ func TestUploadStopsDirectorySymlinkCycle(t *testing.T) {
 	c := &cycleUploadClient{transferTestClient: transferTestClient{}}
 	// 避免舊版失敗路徑繼續查詢網路。
 	c.stat = func(string) (entry model.FileEntry, err error) { return entry, os.ErrNotExist }
-	err := NewManager().uploadPathWithQueue(c, root, "/remote", "root")
+	err := NewManager().uploadPathWithQueue(c, root, "/remote", "root", nil)
 	if err == nil || !strings.Contains(err.Error(), "cycle") {
 		t.Fatalf("cycle not detected: directories=%d err=%v", c.directories, err)
 	}
@@ -64,7 +64,7 @@ func TestUploadAllowsNonCyclicDirectoryAliases(t *testing.T) {
 	}
 	var uploads int
 	c := &transferTestClient{upload: func(_, _ string, _ func(int64, int64, int64) bool) error { uploads++; return nil }}
-	if err := NewManager().uploadPathWithQueue(c, root, "/remote", "root"); err != nil {
+	if err := NewManager().uploadPathWithQueue(c, root, "/remote", "root", nil); err != nil {
 		t.Fatal(err)
 	}
 	if uploads != 2 {
@@ -89,7 +89,7 @@ func TestUploadRejectsSocketBeforeOpeningIt(t *testing.T) {
 		t.Fatal("transport opened special file")
 		return nil
 	}}
-	if err := NewManager().uploadPathWithQueue(c, target, "/remote", "socket"); err == nil {
+	if err := NewManager().uploadPathWithQueue(c, target, "/remote", "socket", nil); err == nil {
 		t.Fatal("special file accepted")
 	}
 }
