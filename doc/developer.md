@@ -552,7 +552,7 @@ GET /api/operations/{id}
 
 ## 正式版發行
 
-目前版本為 `1.26.1224`、Build `2310`，對應標籤 `v1.26.1224.2310`。本版包含資料夾壓縮傳輸、連線失效偵測與自動重連，以及傳輸和刪除的並行處理；延續前版的舊指紋移除流程與設定對話框修正。公開說明見[版本更新紀錄](release_1.26.1224.2310.md)，規則與量測見[連線穩定性與傳輸效率](#連線穩定性與傳輸效率)。
+目前版本為 `1.26.1230`、Build `0913`，對應標籤 `v1.26.1230.0913`。本版讓 MCP／REST 以站台識別碼使用已儲存的登入，並移除分頁回應中的密碼與 PPK 密語；延續前版的資料夾壓縮傳輸與自動重連。公開說明見[版本更新紀錄](release_1.26.1230.0913.md)，規則見[以站台識別碼使用已儲存的登入](#以站台識別碼使用已儲存的登入)。
 
 使用 `python3 scripts/release-macos.py --build` 產生正式發行包。發行環境由維護者在本機設定。
 公開附件僅包含 DMG 與 `SHA256SUMS.txt`，內部建置及驗證紀錄不隨 Release 公開。
@@ -561,7 +561,7 @@ GET /api/operations/{id}
 
 GitHub Release 使用 `Integrate Terminal 版本 (Build 編號)` 作為標題，內文採繁體中文並省略重複標題；正式版本不標記為 Pre-release，附件完整上傳後才設為 Latest。App、Git 標籤與附件檔名需使用同一組版本。發布前須確認 Developer ID 簽章、App／DMG 公證與票根、Gatekeeper、SHA-256，以及包內程式的 MCP Smoke。
 
-`1.26.1224.2310` 已通過完整 `scripts/test.sh`、58 項前端測試與正式建置。另以隔離的家目錄啟動包內程式，透過 REST 對 loopback OpenSSH 上傳並下載含 61 個檔案的資料夾，兩端 SHA-256 全部相同，且確認使用壓縮傳輸。
+`1.26.1230.0913` 已通過完整 `scripts/test.sh`、58 項前端測試與正式建置。另以隔離的家目錄啟動包內程式，透過 MCP 對 loopback SSH 伺服器只以站台識別碼執行指令、開啟檔案與終端分頁並上傳資料夾，確認未信任的主機、不同主機與不同帳號均被拒絕，且上述工具的回應不含密碼。
 
 DMG 打包對照 YourDesk 流程，使用 ULMO 壓縮及 Applications 捷徑。App 與 DMG 均通過 Developer ID 簽章、Apple 公證、票根與 Gatekeeper。唯讀掛載後已核對版本、arm64 架構、最低 macOS 版本及包內 App 的檔案雜湊。包內 MCP 啟動、10 項工具探索、RAM 檔案讀寫刪除與分塊 SHA-256 Smoke 均通過。該 Smoke 以系統 sandbox 禁止存取使用者資料目錄與網路。
 

@@ -8,13 +8,12 @@ IntegTERM 是 macOS 的站台連線工具，整合 SSH／Telnet 終端與 SFTP�
 - 從 [GitHub Releases](https://github.com/VaderChen/Integrate-Terminal/releases/latest) 下載最新正式版 DMG，開啟後將 IntegTERM 拖入「應用程式」。Release 附有 `SHA256SUMS.txt` 供下載校驗。
 - 已安裝的使用者可在 IntegTERM 的「關於」頁面檢查更新。
 
-## 最新版本：1.26.1224（Build 2310）
+## 最新版本：1.26.1230（Build 0913）
 
-本版包含下列更新，詳見[發行說明](doc/release_1.26.1224.2310.md)。
+本版包含下列更新，詳見[發行說明](doc/release_1.26.1230.0913.md)。
 
-- 透過 SFTP 傳輸資料夾時先壓縮，抵達後自動解開，大量小檔的傳輸時間大幅縮短。伺服器不支援時自動改為逐檔傳輸，也可在設定關閉。
-- 檔案分頁斷線後會自動重新連線，上傳與下載中斷時自動重試。
-- 修正已信任的站台被誤報指紋不符、Telnet 大量貼上時停住等問題。
+- AI 工具透過 MCP 或 REST API 連線時，只需提供站台識別碼，由 IntegTERM 套用已儲存的登入，不必先取得密碼。
+- MCP 與 REST API 的分頁回應不再包含密碼與 PPK 密語。
 
 ## 文件
 
