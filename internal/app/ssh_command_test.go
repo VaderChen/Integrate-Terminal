@@ -25,20 +25,19 @@ func startCommandTestServer(t *testing.T, run func(ssh.Channel, <-chan struct{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := &ssh.ServerConfig{PasswordCallback: func(ssh.ConnMetadata, []byte) (*ssh.Permissions, error) { return nil, nil }}
+	config := &ssh.ServerConfig{PasswordCallback: func(_ ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
+		if string(password) != "fake-only" {
+			return nil, errors.New("wrong password")
+		}
+		return nil, nil
+	}}
 	config.AddHostKey(signer)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		raw, err := listener.Accept()
-		if err != nil {
-			return
-		}
+	serve := func(raw net.Conn) {
 		defer raw.Close()
 		conn, channels, requests, err := ssh.NewServerConn(raw, config)
 		if err != nil {
@@ -67,7 +66,16 @@ func startCommandTestServer(t *testing.T, run func(ssh.Channel, <-chan struct{})
 				_ = request.Reply(false, nil)
 			}
 		}
-	}()
+	}
+	wg.Go(func() {
+		for {
+			raw, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			wg.Go(func() { serve(raw) })
+		}
+	})
 	t.Cleanup(func() { _ = listener.Close(); wg.Wait() })
 	host, portString, _ := net.SplitHostPort(listener.Addr().String())
 	port, _ := strconv.Atoi(portString)

@@ -404,28 +404,17 @@ func (layer *mcpVirtualLayer) findRemoteSite(siteID string) (model.Site, error) 
 }
 
 func (layer *mcpVirtualLayer) mcpRemoteSites() ([]model.Site, error) {
-	layer.app.stateMu.Lock()
-	defer layer.app.stateMu.Unlock()
-	if layer.app.storageInitErr != nil {
-		if layer.app.store == nil {
-			return nil, layer.app.storageInitErr
-		}
-		if err := layer.app.retryInitialStorageLocked(); err != nil {
-			return nil, err
-		}
+	sites, err := layer.app.storedSites()
+	if err != nil {
+		return nil, err
 	}
-	if layer.app.store != nil {
-		if err := layer.app.reloadSitesFromStoreLocked(); err != nil {
-			return nil, fmt.Errorf("reload sites: %w", err)
-		}
-	}
-	for _, site := range layer.app.sites {
+	for _, site := range sites {
 		normalized, err := normalizeMCPVFSPath(site.ID)
 		if err != nil || normalized != site.ID || normalized == "" || strings.Contains(normalized, "/") {
 			return nil, fmt.Errorf("saved remote site has an invalid identifier")
 		}
 	}
-	return append([]model.Site(nil), layer.app.sites...), nil
+	return sites, nil
 }
 
 func (layer *mcpVirtualLayer) mcpRemoteSiteCount() (int, error) {

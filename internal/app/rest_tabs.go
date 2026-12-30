@@ -17,17 +17,25 @@ func (a *App) handleRESTTabs(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, tabEnvelope{Tabs: tabs})
+	writeJSON(w, http.StatusOK, newTabEnvelope(tabs, ""))
 }
 
 func (a *App) handleRESTCreateFileTab(w http.ResponseWriter, r *http.Request) {
 	a.handleRESTTabCreateWithSite(w, r, func(site model.Site) ([]model.Tab, error) {
+		site, err := a.withSavedLogin(site)
+		if err != nil {
+			return nil, err
+		}
 		return a.createFileTab(site, true)
 	})
 }
 
 func (a *App) handleRESTCreateSSHTab(w http.ResponseWriter, r *http.Request) {
 	a.handleRESTTabCreateWithSite(w, r, func(site model.Site) ([]model.Tab, error) {
+		site, err := a.withSavedLogin(site)
+		if err != nil {
+			return nil, err
+		}
 		return a.createSSHTab(site, true)
 	})
 }
@@ -55,7 +63,7 @@ func (a *App) handleRESTTabCreateWithSite(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, tabEnvelope{Tabs: tabs, SessionID: latestSessionID(tabs)})
+	writeJSON(w, http.StatusOK, newTabEnvelope(tabs, latestSessionID(tabs)))
 }
 
 func (a *App) handleRESTCreateLocalTab(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +83,18 @@ func (a *App) handleRESTCreateLocalTab(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, tabEnvelope{Tabs: tabs, SessionID: latestSessionID(tabs)})
+	writeJSON(w, http.StatusOK, newTabEnvelope(tabs, latestSessionID(tabs)))
+}
+
+// newTabEnvelope 回傳不含密碼與金鑰密語的分頁清單。登入可能由 App 代為套用，
+// 呼叫端不應從回應取得；分頁本身仍保留登入，供斷線後重新連線。
+func newTabEnvelope(tabs []model.Tab, sessionID string) tabEnvelope {
+	visible := append([]model.Tab{}, tabs...)
+	for i := range visible {
+		visible[i].Password = ""
+		visible[i].PPKPassphrase = ""
+	}
+	return tabEnvelope{Tabs: visible, SessionID: sessionID}
 }
 
 func latestSessionID(tabs []model.Tab) string {
@@ -100,5 +119,5 @@ func (a *App) handleRESTTabByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, tabEnvelope{Tabs: tabs})
+	writeJSON(w, http.StatusOK, newTabEnvelope(tabs, ""))
 }

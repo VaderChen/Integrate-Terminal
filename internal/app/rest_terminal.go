@@ -22,8 +22,13 @@ func (a *App) handleRESTSSHExecute(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	site, err := a.withSavedLogin(payload.Site)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sshCommandTimeout(payload.TimeoutSeconds) + 5*time.Second))
-	result, err := a.executeSSHCommand(r.Context(), payload.Site, payload.Command, payload.TimeoutSeconds)
+	result, err := a.executeSSHCommand(r.Context(), site, payload.Command, payload.TimeoutSeconds)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

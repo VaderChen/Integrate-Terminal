@@ -385,6 +385,15 @@ Restful API Server 主要給 AI / automation 使用，不是桌面 GUI 的替代
 
 `GET /api/status` 及實際來源為 `127.0.0.1` 的 `/mcp` 免金鑰，其餘端點需要 Bearer token。瀏覽器 Origin 只允許 localhost / `127.0.0.1`。
 
+### 以站台識別碼使用已儲存的登入
+
+`open_file_tab`、`open_ssh_session`、`execute_single_ssh_command` 與對應的 REST 端點可只傳站台識別碼，例如 `{"site":{"id":"site-123"}}`，由 IntegTERM 套用已儲存的密碼或 PPK，呼叫端不必先取得密碼。MCP 可用 `vfs_list` 列出 `sites` 取得識別碼。規則集中在 `internal/app/saved_login.go`：
+
+- 已附上密碼或 `ppkPath` 的請求維持原樣，不讀取已儲存的登入。
+- 請求若同時指定主機、連接埠或帳號，必須與儲存內容相同，否則拒絕，避免登入被送往其他主機。`localPath` 與 `remotePath` 可另行指定。
+- 已儲存的登入不會略過主機指紋確認。
+- 分頁的開啟、列出與關閉回應，其 `password` 與 `ppkPassphrase` 一律為空字串。分頁本身仍保留登入，供斷線後重新連線。
+
 ### 設定頁 Token 與文件操作
 
 `設定 > MCP > HTTP` 會提供目前 API Token，供本機使用者建立 REST request：
